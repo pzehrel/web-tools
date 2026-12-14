@@ -5,7 +5,7 @@ import {
   Check,
   ChevronDown,
   Download,
-  FileArchive,
+  FileUp,
   FolderOpen,
   ImageIcon,
   LoaderCircle,
@@ -217,7 +217,7 @@ export default function LottiePreviewTool() {
   const [mobileView, setMobileView] = useState<'canvas' | 'atlas' | 'resources' | 'params'>('canvas')
   const [panelTab, setPanelTab] = useState<PanelTab>('atlas')
   const [stageDimensions, setStageDimensions] = useState('')
-  const zipInputRef = useRef<HTMLInputElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const directoryInputRef = useRef<HTMLInputElement>(null)
   const operationRef = useRef(0)
   const projectRef = useRef<LoadedLottieProject | null>(null)
@@ -633,8 +633,8 @@ export default function LottiePreviewTool() {
     event.preventDefault()
     setDragOver(false)
     const files = Array.from(event.dataTransfer.files)
-    if (files.length !== 1 || !/\.zip$/i.test(files[0].name)) {
-      setError('拖放仅支持一个 ZIP 文件；导入目录请使用“选择目录”。')
+    if (files.length !== 1) {
+      setError('请拖入一个 JSON 或 ZIP 文件，或点击“选择目录”。')
       return
     }
     void importFiles(files)
@@ -668,7 +668,7 @@ export default function LottiePreviewTool() {
     <div className="full-lottie-resources">
       <div className="full-lottie-resources-body">
         <p className={cn('pb-3 text-xs', project?.warnings.length ? 'text-warning-muted-foreground' : optimized && !optimizing ? 'text-success' : 'text-info')}>
-          {!project ? '导入素材后显示图集与资源统计。' : project.warnings.length > 0 ? '资源路径校验未通过，在参数面板查看素材消息。' : project.images.size === 0 ? 'data.json 没有引用可预览的图片素材。' : optimizableImageCount === 0 && excludedImageDescription ? excludedImageDescription : !optimizationEnabled ? '图集优化已关闭，画布显示原始素材。' : optimizing ? '正在重新排布图集，画布先显示原始素材…' : optimized ? '画布当前显示的就是此导出结果。' : '等待图集优化结果'}
+          {!project ? '导入素材后显示图集与资源统计。' : project.warnings.length > 0 ? '资源路径校验未通过，在参数面板查看素材消息。' : project.images.size === 0 ? '动画未引用图片素材。' : optimizableImageCount === 0 && excludedImageDescription ? excludedImageDescription : !optimizationEnabled ? '图集优化已关闭，画布显示原始素材。' : optimizing ? '正在重新排布图集，画布先显示原始素材…' : optimized ? '画布当前显示的就是此导出结果。' : '等待图集优化结果'}
         </p>
         <div className="space-y-3">
           <div className="grid grid-cols-2 overflow-hidden rounded-md border border-border bg-muted/30">
@@ -724,7 +724,7 @@ export default function LottiePreviewTool() {
     <main aria-busy={busy} className="lottie-workspace" data-mobile-view={mobileView} data-has-messages={messageCount > 0}>
       <Seo title="Lottie 预览" description="导入 Lottie 动画，预览播放并优化纹理图集。" path="/tools/lottie-preview" />
       <div ref={anchorRef} className="canvas-default-anchor" aria-hidden="true" />
-      <input ref={zipInputRef} type="file" accept=".zip,application/zip" className="hidden" onChange={onFileChange} />
+      <input ref={fileInputRef} type="file" accept=".json,.zip,application/json,application/zip" className="hidden" onChange={onFileChange} />
       <input ref={directoryInputRef} type="file" multiple className="hidden" onChange={onFileChange} {...{ directory: '', webkitdirectory: '' }} />
       <div className="full-lottie-canvas" style={{ background: stageView.background }}>
         <div
@@ -806,16 +806,16 @@ export default function LottiePreviewTool() {
                     style={{ transform: `translate(${activeMainLayout?.offset.x ?? 0}px, ${activeMainLayout?.offset.y ?? 0}px) scale(${Math.min(1, activeMainLayout?.zoom ?? 1)})` }}
                   >
                     <div className="flex items-center justify-center text-muted-foreground">
-                      <FileArchive className="size-8" />
+                      <FileUp className="size-8" />
                     </div>
                     <div>
-                      <p className="font-semibold">把 Lottie ZIP 拖到这里</p>
-                      <p className="mt-1 text-sm text-muted-foreground">ZIP 或目录内必须包含 data.json，并保持其中记录的资源路径</p>
+                      <p className="font-semibold">拖入 Lottie JSON 或 ZIP</p>
+                      <p className="mt-1 text-sm text-muted-foreground">ZIP 或目录需包含 data.json，并保留素材路径</p>
                     </div>
                     <div className="flex flex-wrap justify-center gap-2">
-                      <Button type="button" onClick={() => zipInputRef.current?.click()} disabled={busy}>
-                        {busy ? <LoaderCircle className="animate-spin" /> : <FileArchive />}
-                        选择 ZIP
+                      <Button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+                        {busy ? <LoaderCircle className="animate-spin" /> : <FileUp />}
+                        选择文件
                       </Button>
                       <Button type="button" variant="outline" onClick={() => directoryInputRef.current?.click()} disabled={busy}>
                         <FolderOpen />
@@ -852,9 +852,9 @@ export default function LottiePreviewTool() {
       {error && <CanvasErrorNotice message={error} onDismiss={() => setError(null)} />}
       <div className="full-lottie-title" aria-label="画布工具栏">
         <div className="full-lottie-imports" aria-label="项目导入">
-          <Button type="button" variant="outline" aria-label="导入 ZIP" title="导入 ZIP" onClick={() => zipInputRef.current?.click()} disabled={busy}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <FileArchive />}
-            <span>ZIP</span>
+          <Button type="button" variant="outline" aria-label="导入 JSON 或 ZIP" title="导入 JSON 或 ZIP" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+            {busy ? <LoaderCircle className="animate-spin" /> : <FileUp />}
+            <span>JSON / ZIP</span>
           </Button>
           <Button type="button" variant="outline" aria-label="导入目录" title="导入目录" onClick={() => directoryInputRef.current?.click()} disabled={busy}>
             <FolderOpen />
@@ -862,7 +862,7 @@ export default function LottiePreviewTool() {
           </Button>
           <Button type="button" variant="ghost" size="icon-sm" className="bg-transparent text-destructive hover:bg-transparent hover:text-destructive/80" aria-label="清除项目" title="清除项目" onClick={clearProject} disabled={!project && !busy}><Trash2 /></Button>
         </div>
-        <span className="full-lottie-project-info" title={project ? `${project.name} · ${project.animation.w}×${project.animation.h} · ${project.animation.fr} FPS` : undefined}>{project ? `${project.name} · ${project.animation.w}×${project.animation.h} · ${project.animation.fr} FPS` : '导入 Lottie ZIP 或目录'}</span>
+        <span className="full-lottie-project-info" title={project ? `${project.name} · ${project.animation.w}×${project.animation.h} · ${project.animation.fr} FPS` : undefined}>{project ? `${project.name} · ${project.animation.w}×${project.animation.h} · ${project.animation.fr} FPS` : '未导入项目'}</span>
         {messageCount > 0 && (
           <button
             type="button"

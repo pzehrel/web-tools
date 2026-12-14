@@ -50,11 +50,17 @@ function bytesToBlob(bytes: Uint8Array, type: string): Blob {
 }
 
 async function entriesFromFiles(files: File[]): Promise<InputBundle> {
-  const zip = files.find(file => extensionOf(file.name) === 'zip')
-  if (zip) {
-    if (files.length !== 1)
-      throw new Error('ZIP 导入时请只选择一个 ZIP 文件')
-    const entries = unzipSync(new Uint8Array(await zip.arrayBuffer()))
+  const single = files.length === 1 && !files[0].webkitRelativePath ? files[0] : null
+  if (single && /\.json$/i.test(single.name)) {
+    const bytes = new Uint8Array(await single.arrayBuffer())
+    return {
+      entries: [{ path: 'data.json', bytes, blob: single }],
+      name: single.name.replace(/\.json$/i, '') || 'lottie',
+    }
+  }
+
+  if (single && /\.zip$/i.test(single.name)) {
+    const entries = unzipSync(new Uint8Array(await single.arrayBuffer()))
     return {
       entries: Object.entries(entries)
         .filter(([path]) => !path.endsWith('/') && !path.startsWith('__MACOSX/'))
@@ -63,12 +69,12 @@ async function entriesFromFiles(files: File[]): Promise<InputBundle> {
           const type = ext === 'json' ? 'application/json' : (IMAGE_MIME_BY_EXT[ext] ?? 'application/octet-stream')
           return { path: normalizePath(path), bytes, blob: bytesToBlob(bytes, type) }
         }),
-      name: zip.name.replace(/\.zip$/i, ''),
+      name: single.name.replace(/\.zip$/i, ''),
     }
   }
 
-  if (files.some(file => !file.webkitRelativePath))
-    throw new Error('请选择一个包含 data.json 的目录，或导入 ZIP 文件')
+  if (files.length === 0 || files.some(file => !file.webkitRelativePath))
+    throw new Error('请选择一个 JSON 或 ZIP 文件，或包含 data.json 的目录')
 
   const rootName = normalizePath(files[0]?.webkitRelativePath ?? '').split('/')[0] || 'lottie'
   return {
@@ -106,9 +112,9 @@ function findAnimation(entries: InputEntry[]): { animation: LottieDocument, path
       return { animation: parsed, path: entry.path, bytes: entry.bytes.byteLength }
   }
   catch {
-    // 统一在下面报告 data.json 格式错误。
+    throw new Error('无法解析 Lottie 文件，请检查 JSON 格式。')
   }
-  throw new Error('data.json 不是有效的 Lottie 动画数据。')
+  throw new Error('文件不是有效的 Lottie 动画数据。')
 }
 
 function entryLookup(entries: InputEntry[]): Map<string, InputEntry> {
@@ -189,9 +195,6 @@ async function validateImage(blob: Blob): Promise<void> {
 }
 
 export async function loadLottieProject(files: File[]): Promise<LoadedLottieProject> {
-  if (files.length === 0)
-    throw new Error('请选择 ZIP 文件或包含 data.json 的目录')
-
   const bundle = await entriesFromFiles(files)
   const { animation, path: animationPath, bytes: jsonBytes } = findAnimation(bundle.entries)
   const animationDirectory = animationPath.includes('/') ? animationPath.slice(0, animationPath.lastIndexOf('/') + 1) : ''
